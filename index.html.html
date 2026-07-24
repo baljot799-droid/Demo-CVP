@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CVP Analysis Dashboard</title>
+<style>
+  :root{
+    --bg:#020617; --panel:#0f172a; --panel-soft:rgba(15,23,42,.6);
+    --border:#1e293b; --border-soft:rgba(30,41,59,.6);
+    --text:#f1f5f9; --muted:#64748b; --muted2:#94a3b8;
+    --teal:#2dd4bf; --amber:#fb923c; --rose:#f43f5e; --sky:#38bdf8;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:24px 16px;
+  }
+  .mono{font-family:"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;}
+  .wrap{max-width:1100px;margin:0 auto;}
+  header{
+    display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; justify-content:space-between;
+    border-bottom:1px solid var(--border); padding-bottom:16px; margin-bottom:24px;
+  }
+  .eyebrow{font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--teal);}
+  #companyName{
+    background:transparent; border:none; border-bottom:1px solid transparent;
+    color:#f8fafc; font-size:26px; font-weight:700; outline:none; margin-top:4px;
+    padding:2px 0; width:100%; max-width:420px;
+  }
+  #companyName:focus{border-bottom:1px solid var(--teal);}
+  .sub{font-size:12px; color:var(--muted);}
+  .grid{display:grid; grid-template-columns:280px 1fr; gap:24px;}
+  @media (max-width:820px){ .grid{grid-template-columns:1fr;} }
+
+  .panel{
+    border:1px solid var(--border); background:var(--panel-soft);
+    border-radius:12px; padding:16px;
+  }
+  .section-label{
+    font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase;
+    color:var(--muted2); margin-bottom:12px;
+  }
+  .field{margin-bottom:14px;}
+  .field label{
+    display:block; font-size:11px; font-weight:600; letter-spacing:.03em; text-transform:uppercase;
+    color:var(--muted); margin-bottom:5px;
+  }
+  .input-box{
+    display:flex; align-items:center; border:1px solid #334155; background:#0b1220;
+    border-radius:8px; overflow:hidden;
+  }
+  .input-box:focus-within{border-color:var(--teal); box-shadow:0 0 0 1px var(--teal);}
+  .input-box span{font-size:13px; color:var(--muted); padding:0 8px;}
+  .input-box input{
+    flex:1; min-width:0; background:transparent; border:none; outline:none;
+    color:var(--text); font-size:13px; text-align:right; padding:9px 10px;
+    font-family:"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  .input-box input::-webkit-outer-spin-button, .input-box input::-webkit-inner-spin-button{
+    -webkit-appearance:none; margin:0;
+  }
+  .warn{
+    margin-top:8px; border:1px solid #7f1d1d; background:rgba(69,10,10,.5);
+    border-radius:8px; padding:8px 10px; font-size:12px; color:#fca5a5;
+  }
+
+  .stat-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:24px;}
+  @media (max-width:640px){ .stat-grid{grid-template-columns:repeat(2,1fr);} }
+  .stat{
+    border:1px solid var(--border); background:var(--panel-soft); border-radius:10px; padding:14px;
+  }
+  .stat-label{font-size:11px; font-weight:700; letter-spacing:.03em; text-transform:uppercase; color:var(--muted);}
+  .stat-value{margin-top:4px; font-size:22px; font-weight:700; font-family:"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;}
+  .stat-sub{margin-top:2px; font-size:11px; color:var(--muted);}
+  .teal{color:var(--teal);} .amber{color:var(--amber);} .rose{color:var(--rose);} .sky{color:var(--sky);}
+
+  .chart-note{margin-top:8px; font-size:12px; color:var(--muted);}
+  .legend{display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--muted2); margin-top:10px;}
+  .legend span{display:inline-flex; align-items:center; gap:6px;}
+  .legend i{width:14px; height:3px; display:inline-block; border-radius:2px;}
+
+  table{width:100%; border-collapse:collapse; font-size:13px; min-width:520px;}
+  thead th{
+    text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.03em; color:var(--muted);
+    border-bottom:1px solid var(--border); padding:8px 10px 8px 0;
+  }
+  tbody td{
+    padding:8px 10px 8px 0; border-bottom:1px solid var(--border-soft);
+    font-family:"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  tbody td:first-child{font-family:inherit;}
+  tr.base{background:rgba(30,41,59,.5); font-weight:700;}
+  .right{text-align:right;}
+  .table-scroll{overflow-x:auto;}
+  .panel + .panel{margin-top:24px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <div class="eyebrow">CVP Analysis</div>
+      <input id="companyName" value="Northbridge Coffee Co." />
+    </div>
+    <div class="sub">Break-even &amp; profitability model · edit any input to recalculate</div>
+  </header>
+
+  <div class="grid">
+
+    <!-- INPUTS -->
+    <div class="panel" style="align-self:start;">
+      <div class="section-label">Inputs</div>
+
+      <div class="field">
+        <label>Selling price / unit</label>
+        <div class="input-box"><span>$</span><input id="price" type="number" step="0.1" value="12"></div>
+      </div>
+      <div class="field">
+        <label>Variable cost / unit</label>
+        <div class="input-box"><span>$</span><input id="variableCost" type="number" step="0.1" value="4.5"></div>
+      </div>
+      <div class="field">
+        <label>Fixed costs (total)</label>
+        <div class="input-box"><span>$</span><input id="fixedCosts" type="number" step="100" value="85000"></div>
+      </div>
+      <div class="field">
+        <label>Expected sales volume</label>
+        <div class="input-box"><input id="expectedVolume" type="number" step="100" value="14000"><span>units</span></div>
+      </div>
+      <div class="field">
+        <label>Tax rate</label>
+        <div class="input-box"><input id="taxRate" type="number" step="1" value="21"><span>%</span></div>
+      </div>
+      <div class="field">
+        <label>Target profit (after-tax)</label>
+        <div class="input-box"><span>$</span><input id="targetProfit" type="number" step="500" value="50000"></div>
+      </div>
+      <div class="field">
+        <label>Chart max volume</label>
+        <div class="input-box"><input id="maxUnits" type="number" step="500" value="24000"><span>units</span></div>
+      </div>
+
+      <div id="warnBox" class="warn" style="display:none;">
+        Variable cost exceeds selling price — contribution margin is negative. Break-even is unreachable
+        at any volume.
+      </div>
+    </div>
+
+    <!-- OUTPUTS -->
+    <div>
+      <div class="stat-grid" id="statGrid"></div>
+
+      <div class="panel">
+        <div class="section-label">Cost-Volume-Profit Chart</div>
+        <svg id="cvpChart" viewBox="0 0 700 340" style="width:100%; height:auto; display:block;"></svg>
+        <div class="legend">
+          <span><i style="background:var(--teal)"></i>Total Revenue</span>
+          <span><i style="background:var(--amber)"></i>Total Cost</span>
+          <span><i style="background:var(--muted)"></i>Fixed Costs</span>
+          <span><i style="background:var(--rose)"></i>Break-even</span>
+        </div>
+        <div class="chart-note" id="chartNote"></div>
+      </div>
+
+      <div class="panel">
+        <div class="section-label">Sensitivity Analysis — Break-even vs. ±10% Price / Variable Cost</div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Scenario</th>
+                <th class="right">CM / unit</th>
+                <th class="right">BEP (units)</th>
+                <th class="right">BEP (sales $)</th>
+                <th class="right">Δ vs. base</th>
+              </tr>
+            </thead>
+            <tbody id="sensitivityBody"></tbody>
+          </table>
+        </div>
+        <div class="chart-note">Lower BEP (teal) = easier to break even. Higher BEP (red) = more volume needed to cover fixed costs.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ---------- formatters ----------
+  const fmtMoney = n => isFinite(n) ? n.toLocaleString(undefined,{style:'currency',currency:'USD',maximumFractionDigits:0}) : '—';
+  const fmtMoney2 = n => isFinite(n) ? n.toLocaleString(undefined,{style:'currency',currency:'USD',maximumFractionDigits:2}) : '—';
+  const fmtNum = (n,d=0) => isFinite(n) ? n.toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d}) : '—';
+  const fmtPct = (n,d=1) => isFinite(n) ? (n*100).toFixed(d)+'%' : '—';
+
+  const ids = ['price','variableCost','fixedCosts','expectedVolume','taxRate','targetProfit','maxUnits'];
+  ids.forEach(id => document.getElementById(id).addEventListener('input', recalc));
+
+  function getInputs(){
+    const v = id => parseFloat(document.getElementById(id).value) || 0;
+    return {
+      price: v('price'),
+      variableCost: v('variableCost'),
+      fixedCosts: v('fixedCosts'),
+      expectedVolume: v('expectedVolume'),
+      taxRate: v('taxRate'),
+      targetProfit: v('targetProfit'),
+      maxUnits: Math.max(v('maxUnits'), 1),
+    };
+  }
+
+  function compute(inp){
+    const cmPerUnit = inp.price - inp.variableCost;
+    const cmRatio = inp.price > 0 ? cmPerUnit / inp.price : 0;
+    const bepUnits = cmPerUnit > 0 ? inp.fixedCosts / cmPerUnit : NaN;
+    const bepValue = bepUnits * inp.price;
+
+    const mosUnits = inp.expectedVolume - bepUnits;
+    const mosValue = mosUnits * inp.price;
+    const mosPct = inp.expectedVolume > 0 ? mosUnits / inp.expectedVolume : NaN;
+
+    const taxFactor = 1 - inp.taxRate/100;
+    const pretaxTargetProfit = taxFactor > 0 ? inp.targetProfit / taxFactor : NaN;
+    const targetUnits = cmPerUnit > 0 ? (inp.fixedCosts + pretaxTargetProfit) / cmPerUnit : NaN;
+    const targetSalesValue = targetUnits * inp.price;
+
+    const expectedPretaxProfit = cmPerUnit * inp.expectedVolume - inp.fixedCosts;
+    const expectedAfterTaxProfit = expectedPretaxProfit * taxFactor;
+
+    return {cmPerUnit,cmRatio,bepUnits,bepValue,mosUnits,mosValue,mosPct,targetUnits,targetSalesValue,expectedAfterTaxProfit};
+  }
+
+  function renderStats(inp, c){
+    const cards = [
+      {label:'Contribution margin / unit', value:fmtMoney2(c.cmPerUnit), sub:'', cls:'teal'},
+      {label:'Contribution margin ratio', value:fmtPct(c.cmRatio), sub:'', cls:'teal'},
+      {label:'Break-even (units)', value:fmtNum(c.bepUnits), sub:fmtMoney(c.bepValue)+' in sales', cls:'amber'},
+      {label:'Margin of safety', value:fmtNum(c.mosUnits), sub:fmtMoney(c.mosValue)+' · '+fmtPct(c.mosPct), cls: c.mosUnits>=0?'sky':'rose'},
+      {label:'Units for target profit', value:fmtNum(c.targetUnits), sub:fmtMoney(c.targetSalesValue)+' in sales', cls:'teal'},
+      {label:'Expected after-tax profit', value:fmtMoney(c.expectedAfterTaxProfit), sub:'at '+fmtNum(inp.expectedVolume)+' units', cls: c.expectedAfterTaxProfit>=0?'sky':'rose'},
+    ];
+    document.getElementById('statGrid').innerHTML = cards.map(card => `
+      <div class="stat">
+        <div class="stat-label">${card.label}</div>
+        <div class="stat-value ${card.cls}">${card.value}</div>
+        ${card.sub ? `<div class="stat-sub">${card.sub}</div>` : ''}
+      </div>
+    `).join('');
+
+    document.getElementById('warnBox').style.display = c.cmPerUnit <= 0 ? 'block' : 'none';
+  }
+
+  function renderChart(inp, c){
+    const W = 700, H = 340;
+    const padL = 60, padR = 20, padT = 16, padB = 36;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+
+    const maxX = inp.maxUnits;
+    const maxRevenue = maxX * inp.price;
+    const maxCost = inp.fixedCosts + maxX * inp.variableCost;
+    const maxY = Math.max(maxRevenue, maxCost, inp.fixedCosts) * 1.05 || 1;
+
+    const xScale = x => padL + (x / maxX) * plotW;
+    const yScale = y => padT + plotH - (y / maxY) * plotH;
+
+    const N = 40;
+    let revPts = [], costPts = [];
+    for(let i=0;i<=N;i++){
+      const x = (maxX * i) / N;
+      revPts.push([xScale(x), yScale(x*inp.price)]);
+      costPts.push([xScale(x), yScale(inp.fixedCosts + x*inp.variableCost)]);
+    }
+    const pathFrom = pts => 'M ' + pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' L ');
+
+    // gridlines + axis labels
+    let grid = '';
+    const xTicks = 5, yTicks = 5;
+    for(let i=0;i<=xTicks;i++){
+      const xv = (maxX*i)/xTicks;
+      const gx = xScale(xv);
+      grid += `<line x1="${gx}" y1="${padT}" x2="${gx}" y2="${padT+plotH}" stroke="#1e293b" stroke-dasharray="3 3"/>`;
+      grid += `<text x="${gx}" y="${H-14}" font-size="10" fill="#94a3b8" text-anchor="middle">${fmtNum(xv)}</text>`;
+    }
+    for(let i=0;i<=yTicks;i++){
+      const yv = (maxY*i)/yTicks;
+      const gy = yScale(yv);
+      grid += `<line x1="${padL}" y1="${gy}" x2="${padL+plotW}" y2="${gy}" stroke="#1e293b" stroke-dasharray="3 3"/>`;
+      grid += `<text x="${padL-8}" y="${gy+3}" font-size="10" fill="#94a3b8" text-anchor="end">$${fmtNum(yv/1000)}k</text>`;
+    }
+
+    let bepMark = '';
+    if(isFinite(c.bepUnits) && c.bepUnits <= maxX){
+      const bx = xScale(c.bepUnits), by = yScale(c.bepValue);
+      bepMark = `
+        <line x1="${bx}" y1="${padT}" x2="${bx}" y2="${padT+plotH}" stroke="#f43f5e" stroke-dasharray="3 3"/>
+        <circle cx="${bx}" cy="${by}" r="5" fill="#f43f5e" stroke="#0f172a" stroke-width="2"/>
+      `;
+    }
+
+    const fixedY = yScale(inp.fixedCosts);
+
+    document.getElementById('cvpChart').innerHTML = `
+      ${grid}
+      <line x1="${padL}" y1="${padT+plotH}" x2="${padL}" y2="${padT}" stroke="#334155"/>
+      <line x1="${padL}" y1="${padT+plotH}" x2="${padL+plotW}" y2="${padT+plotH}" stroke="#334155"/>
+      <line x1="${padL}" y1="${fixedY}" x2="${padL+plotW}" y2="${fixedY}" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <path d="${pathFrom(costPts)}" fill="none" stroke="#fb923c" stroke-width="2.5"/>
+      <path d="${pathFrom(revPts)}" fill="none" stroke="#2dd4bf" stroke-width="2.5"/>
+      ${bepMark}
+      <text x="${W/2}" y="${H-1}" font-size="11" fill="#64748b" text-anchor="middle">Units sold</text>
+    `;
+
+    document.getElementById('chartNote').textContent =
+      isFinite(c.bepUnits)
+        ? `Red marker = break-even point (${fmtNum(c.bepUnits)} units, ${fmtMoney(c.bepValue)}).`
+        : 'Break-even point is not reachable with the current price and variable cost.';
+  }
+
+  function renderSensitivity(inp, c){
+    const scenarios = [
+      {label:'Price −10%', price: inp.price*0.9, vc: inp.variableCost},
+      {label:'Price (base)', price: inp.price, vc: inp.variableCost, base:true},
+      {label:'Price +10%', price: inp.price*1.1, vc: inp.variableCost},
+      {label:'Variable Cost −10%', price: inp.price, vc: inp.variableCost*0.9},
+      {label:'Variable Cost (base)', price: inp.price, vc: inp.variableCost, base:true},
+      {label:'Variable Cost +10%', price: inp.price, vc: inp.variableCost*1.1},
+    ];
+    const rows = scenarios.map(s => {
+      const cm = s.price - s.vc;
+      const bep = cm > 0 ? inp.fixedCosts / cm : NaN;
+      const bepValue = bep * s.price;
+      const delta = (isFinite(bep) && isFinite(c.bepUnits)) ? (bep - c.bepUnits)/c.bepUnits : NaN;
+      return {...s, cm, bep, bepValue, delta};
+    });
+    document.getElementById('sensitivityBody').innerHTML = rows.map(r => `
+      <tr class="${r.base ? 'base':''}">
+        <td>${r.label}</td>
+        <td class="right">${fmtMoney2(r.cm)}</td>
+        <td class="right">${fmtNum(r.bep)}</td>
+        <td class="right">${fmtMoney(r.bepValue)}</td>
+        <td class="right" style="color:${r.base ? 'var(--muted)' : (r.delta>0 ? 'var(--rose)' : 'var(--teal)')}">
+          ${r.base ? '—' : (r.delta>0?'+':'') + fmtPct(r.delta)}
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function recalc(){
+    const inp = getInputs();
+    const c = compute(inp);
+    renderStats(inp, c);
+    renderChart(inp, c);
+    renderSensitivity(inp, c);
+  }
+
+  recalc();
+</script>
+</body>
+</html>
