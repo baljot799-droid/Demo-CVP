@@ -7,3 +7,5 @@ CSS
 
 JAVAScript
 
+# Project Purpose
+The purpose of this project is to simplify CVP analysis and support business decision making through an interactive web- based dashboard.
